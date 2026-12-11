@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MoveWise Coach — Simulation</title>
+<meta name="claude:search" content="Simulation interactive du robot MoveWise Coach pour la rééducation. Un patient fait des élévations latérales du bras, un capteur MPU-6050 et un petit réseau int8 classent chaque répétition, une LED et un buzzer répondent, une caméra pan-tilt suit le patient. Ressemble à une démo TinyML sur Arduino.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#dcdcd6;--ok:#1d9e55;--warn:#e8890c;--bad:#d64545;--blue:#2f6fdb;--grey:#8a8a85;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171717;--card:#222221;--tx:#ececea;--mut:#a0a09a;--bd:#3a3a38;--grey:#777}}
+:root[data-theme="dark"]{--bg:#171717;--card:#222221;--tx:#ececea;--mut:#a0a09a;--bd:#3a3a38;--grey:#777}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px;max-width:860px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:14px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+canvas{width:100%;height:auto;display:block;border-radius:8px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.step{border-radius:8px;padding:8px 6px;color:#fff;font-size:12px;text-align:center;min-height:62px}
+.step b{display:block;font-size:13px}
+.s1{background:#2f6fdb}.s2{background:#7a4fd6}.s3{background:#c2410c}.s4{background:#0f766e}.s5{background:#1d9e55}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 10px;cursor:pointer}
+button.on{outline:2px solid var(--blue);font-weight:600}
+button.go{background:var(--ok);color:#fff;border-color:var(--ok)}button.stop{background:var(--bad);color:#fff;border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.flow{grid-template-columns:1fr 1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;color:#fff;font-size:12px}
+.big{font-size:26px;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:8px;margin:3px 0}
+.led{display:inline-block;width:18px;height:18px;border-radius:50%;background:var(--grey);vertical-align:middle;border:1px solid var(--bd)}
+input[type=range]{width:100%}
+.note{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<h1>MoveWise Coach — le robot complet en fonctionnement</h1>
+<p class="sub">Le robot avec tous ses capteurs : choisis un mouvement et regarde chaque composant réagir</p>
+<p class="note">Animation illustrative du système complet (S4). La décision est une <b>règle à seuils</b>, la même que dans la simulation Wokwi ; elle sera remplacée par le MLP int8 24→16→5 en S5. Les temps affichés ne sont pas des mesures : la seule mesure réelle à ce stade est 0,43 ms, dans Wokwi.</p>
+
+<div class="card"><h2>Le trajet d'une décision</h2>
+<div class="flow">
+<div class="step s1"><b>1 · MPU-6050</b>50 Hz<br><span id="f1">–</span></div>
+<div class="step s2"><b>2 · Arduino : fenêtre</b>2 s = 100 échantillons<br><span id="f2">–</span></div>
+<div class="step s3"><b>3 · Arduino : 24 features</b>moy, σ, min, max × 6 axes<br><span id="f3">–</span></div>
+<div class="step s4"><b>4 · Arduino : décision</b>règle à seuils (MLP int8 en S5)<br><span id="f4">–</span></div>
+<div class="step s5"><b>5 · LED / buzzer</b>LED / buzzer<br><span id="f5">–</span></div>
+</div></div>
+
+<div class="card"><canvas id="c" width="700" height="330"></canvas>
+<div class="btns" style="margin-top:8px" id="modes"></div><div class="btns" style="margin-top:8px;font-size:12px"><span class="tag" style="background:#2f6fdb">MPU-6050 : sent le mouvement</span><span class="tag" style="background:#0f766e">Arduino : décide</span><span class="tag" style="background:#c2410c">HC-SR04 : distance</span><span class="tag" style="background:#7a4fd6">Caméra : suit le patient</span><span class="tag" style="background:#e11d74">Servos : orientent la caméra</span><span class="tag" style="background:#1d9e55">Raspberry : bilan</span></div>
+<div class="grid" style="margin-top:8px">
+<label>Position du patient <input type="range" id="pos" min="-1" max="1" step="0.05" value="0"></label>
+<label>Distance du patient : <b id="dv">1.5 m</b> <input type="range" id="dist" min="0.8" max="2.5" step="0.05" value="1.5"></label>
+</div></div>
+
+<div class="grid">
+<div class="card"><h2>Arduino Uno</h2>
+<div class="row"><span>Classe décidée</span><span id="cls" class="tag" style="background:var(--grey)">–</span></div>
+<div class="row"><span>Confiance</span><b id="conf">–</b></div>
+<div class="row"><span>Inférence (illustratif)</span><b id="inf">–</b></div>
+<div class="row"><span>Latence capteur → LED (illustratif)</span><b id="lat">–</b></div>
+<div class="row"><span>LED</span><span><span class="led" id="led"></span> <span id="ledt">éteinte</span></span></div>
+<p class="note">Seuil de confiance 60 % : en dessous → AUTRE, aucune action.</p></div>
+
+<div class="card"><h2>Raspberry Pi</h2>
+<div class="row"><span>Servo pan / tilt</span><b id="srv">–</b></div>
+<div class="row"><span>HC-SR04</span><b id="us">–</b></div>
+<div class="row"><span>Consigne</span><b id="adv">–</b></div>
+<div class="row"><span>Répétitions correctes</span><b class="big" style="color:var(--ok)" id="nok">0</b></div>
+<div class="row"><span>À corriger</span><b class="big" style="color:var(--warn)" id="nko">0</b></div></div>
+</div>
+
+<div class="card"><h2>Séance</h2>
+<div class="btns"><button class="go" id="bs">Démarrer la séance</button><button id="bp">Pause</button><button id="bb">Terminer et bilan</button></div>
+<div id="bilan" style="display:none;margin-top:10px"></div></div>
+
+<div class="card"><h2>Journal des décisions (carte → Raspberry)</h2>
+<table><thead><tr><th>t</th><th>Classe</th><th>Confiance</th><th>Inférence (illustr.)</th></tr></thead><tbody id="log"></tbody></table></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const C=$('c'),g=C.getContext('2d');
+const COL={CORRECTE:'#1d9e55',AMPLITUDE_INSUFFISANTE:'#e8890c',TROP_RAPIDE:'#e8890c',REPOS:'#8a8a85',AUTRE:'#7a4fd6'};
+const MODES={ok:'Correcte',amp:'Amplitude insuffisante',fast:'Trop rapide',rest:'Repos',other:'Autre mouvement'};
+let mode='ok',running=false,paused=false,ph=0,ang=0,prevAng=0,T0=0,tt=0,acc=0,last=performance.now();
+let ledColor='#888',buf=[],nok=0,nko=0,inRep=false,repMax=0,repT=0,curCls='REPOS',camX=350,audio=null;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+Object.keys(MODES).forEach(k=>{const b=document.createElement('button');b.textContent=MODES[k];b.onclick=()=>{mode=k;upd()};b.dataset.k=k;$('modes').appendChild(b)});
+function upd(){document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.k===mode))}upd();
+
+function beep(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),gn=audio.createGain();o.frequency.value=880;gn.gain.value=.08;o.connect(gn);gn.connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}catch(e){}}
+
+function step(dt){
+  tt+=dt;
+  if(mode==='ok'||mode==='amp'||mode==='fast'){
+    const A=mode==='amp'?45:95,Tp=mode==='fast'?1.1:3.2;
+    ph+=dt/Tp;ang=A*(1-Math.cos(2*Math.PI*ph))/2;
+  }else if(mode==='rest'){ang=Math.max(0,ang*.9+rnd(-.6,.6));ph=0}
+  else{ang=Math.max(0,35+25*Math.sin(2*Math.PI*3.1*tt)+18*Math.sin(2*Math.PI*5.3*tt+1));ph=0}
+  const v=(ang-prevAng)/dt;prevAng=ang;
+  const r=ang*Math.PI/180;
+  buf.push({th:ang,ax:Math.sin(r)+rnd(-.03,.03),az:Math.cos(r)+rnd(-.03,.03),gx:v+rnd(-3,3)});
+  if(buf.length>100)buf.shift();
+  // détection de répétition (verdict par répétition)
+  if(!inRep&&ang>15){inRep=true;repMax=ang;repT=tt}
+  else if(inRep){repMax=Math.max(repMax,ang);
+    if(ang<8){inRep=false;const dur=tt-repT;
+      if(repMax>25&&curCls!=='AUTRE'&&curCls!=='REPOS'&&running){
+        if(dur<1.8||repMax<75){nko++}else{nok++;beep()}
+        $('nok').textContent=nok;$('nko').textContent=nko}}}
+  if(buf.length===100&&Math.round(tt*50)%50===0)classify();
+}
+
+function stats(a){const n=a.length,m=a.reduce((s,x)=>s+x,0)/n,sd=Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/n);return{m,sd,mn:Math.min(...a),mx:Math.max(...a)}}
+function classify(){
+  const th=buf.map(s=>s.th),gx=buf.map(s=>s.gx),ax=buf.map(s=>s.ax);
+  const rg=Math.max(...th)-Math.min(...th),pk=Math.max(...gx.map(Math.abs));
+  let zc=0,ls=0;gx.forEach(x=>{if(Math.abs(x)>30){const s=Math.sign(x);if(ls&&s!==ls)zc++;ls=s}});
+  let cls,conf;
+  if(rg<12){cls='REPOS';conf=.95}
+  else if(zc>6){cls='AUTRE';conf=.42}
+  else if(pk>170){cls='TROP_RAPIDE';conf=.9}
+  else if(rg<60){cls='AMPLITUDE_INSUFFISANTE';conf=.88}
+  else{cls='CORRECTE';conf=.93}
+  conf=Math.min(.99,conf+rnd(-.04,.04));
+  if(conf<.6)cls='AUTRE';
+  curCls=cls;
+  const inf=rnd(6,12).toFixed(1),lat=Math.round(rnd(95,150));
+  const sx=stats(ax),sg=stats(gx);
+  $('f1').textContent='ax='+buf[99].ax.toFixed(2)+' gx='+buf[99].gx.toFixed(0)+'°/s';
+  $('f2').textContent='recouvrement 50 %';
+  $('f3').textContent='σ(ax)='+sx.sd.toFixed(2)+' max(gx)='+sg.mx.toFixed(0);
+  $('f4').textContent=cls.replace('_',' ').toLowerCase()+' '+Math.round(conf*100)+' %';
+  const act=cls==='CORRECTE'?'LED verte':(cls==='AMPLITUDE_INSUFFISANTE'||cls==='TROP_RAPIDE')?'LED orange':'aucune action';
+  $('f5').textContent=act;
+  const c=$('cls');c.textContent=cls;c.style.background=COL[cls];
+  $('conf').textContent=Math.round(conf*100)+' %';$('inf').textContent='~'+inf+' ms (cible ≤ 20, à mesurer)';$('lat').textContent='~'+lat+' ms (cible ≤ 200, à mesurer)';
+  const led=$('led');const lc=cls==='CORRECTE'?'#1d9e55':(cls==='AMPLITUDE_INSUFFISANTE'||cls==='TROP_RAPIDE')?'#e8890c':'';
+  led.style.background=lc||'var(--grey)';ledColor=lc||'#888';$('ledt').textContent=lc?(cls==='CORRECTE'?'verte':'orange'):'éteinte';
+  const tr=document.createElement('tr');tr.innerHTML='<td>'+tt.toFixed(0)+' s</td><td><span class="tag" style="background:'+COL[cls]+'">'+cls+'</span></td><td>'+Math.round(conf*100)+' %</td><td>'+inf+' ms</td>';
+  $('log').prepend(tr);while($('log').children.length>6)$('log').lastChild.remove();
+}
+
+function draw(){
+  const W=700,H=330,gy=300;g.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.documentElement);
+  g.fillStyle=cs.getPropertyValue('--bg');g.fillRect(0,0,W,H);
+  const tx=cs.getPropertyValue('--tx').trim();
+  g.strokeStyle=cs.getPropertyValue('--bd');g.lineWidth=2;g.beginPath();g.moveTo(0,gy);g.lineTo(W,gy);g.stroke();
+  const dist=+$('dist').value,pos=+$('pos').value;
+  const s=Math.max(.6,Math.min(1.3,1.6/dist)),px=210+pos*60;
+  const sy=gy-140*s,hy=gy-80*s;
+  // patient
+  g.strokeStyle=tx;g.lineWidth=5*s;g.lineCap='round';
+  g.beginPath();g.arc(px,gy-165*s,16*s,0,7);g.stroke();
+  g.beginPath();g.moveTo(px,sy);g.lineTo(px,hy);g.lineTo(px-18*s,gy);g.moveTo(px,hy);g.lineTo(px+18*s,gy);g.moveTo(px,sy);g.lineTo(px+12*s,sy+60*s);g.stroke();
+  const r=ang*Math.PI/180,L=78*s,ex=px-Math.sin(r)*L,ey=sy+Math.cos(r)*L;
+  g.beginPath();g.moveTo(px,sy);g.lineTo(ex,ey);g.stroke();
+  const bx=px+(ex-px)*.7,by=sy+(ey-sy)*.7;
+  // fil I2C capteur -> Arduino
+  g.strokeStyle='#2f6fdb';g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(bx,by);g.bezierCurveTo(bx+60,by+90,420,318,470,288);g.stroke();g.setLineDash([]);
+  g.fillStyle='#2f6fdb';g.fillRect(bx-7,by-5,14,10);
+  g.fillStyle=tx;g.font='10px system-ui';g.fillText('MPU-6050',bx-26,by-9);
+  // robot
+  const box=(x,y,w,h,c,l)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,4);g.fill();if(l){g.fillStyle='#fff';g.font='11px system-ui';g.fillText(l,x+5,y+h/2+4)}};
+  box(470,250,130,50,'#0f766e','Arduino Uno');
+  box(612,255,70,45,'#1d9e55','RPi 4 + PC');
+  g.strokeStyle=tx;g.lineWidth=3;g.beginPath();g.moveTo(600,278);g.lineTo(612,278);g.stroke();
+  g.fillStyle='#555';g.fillRect(530,178,10,72);
+  box(488,195,62,20,'#c2410c');g.fillStyle='#eee';[503,535].forEach(x=>{g.beginPath();g.arc(x,205,6,0,7);g.fill()});
+  box(512,160,48,18,'#e11d74','pan');box(562,134,18,26,'#b45309');
+  camX+=(px-camX)*.08;const off=(camX-210)/12,lx=514+off,ly=128;
+  box(504,112,62,34,'#7a4fd6');g.fillStyle='#111';g.beginPath();g.arc(lx,ly,9,0,7);g.fill();
+  g.fillStyle='rgba(122,79,214,.13)';g.beginPath();g.moveTo(lx,ly);g.lineTo(camX,sy-40);g.lineTo(camX,sy+110);g.fill();
+  g.fillStyle=ledColor;g.beginPath();g.arc(560,243,6,0,7);g.fill();g.strokeStyle='#222';g.lineWidth=1;g.stroke();
+  g.fillStyle='#222';g.beginPath();g.arc(582,243,6,0,7);g.fill();box(480,238,16,10,'#ca8a04');
+  g.fillStyle=tx;g.font='10px system-ui';
+  g.fillText('Caméra',570,122);g.fillText('tilt',584,150);g.fillText('HC-SR04',492,230);g.fillText('LED',551,232);g.fillText('bip',574,232);g.fillText('bouton',474,232);
+  // ultrasons : impulsions vers le patient
+  const x0=488,trav=x0-(px+22);
+  for(let k=0;k<3;k++){const q=((tt*140+k*90)%trav),x=x0-q;g.strokeStyle='rgba(194,65,12,'+(1-q/trav).toFixed(2)+')';g.lineWidth=2;g.beginPath();g.arc(x,205,9,Math.PI*.7,Math.PI*1.3);g.stroke()}
+  const cm=Math.round(dist*100+rnd(-2,2));$('us').textContent=cm+' cm';$('dv').textContent=dist.toFixed(2)+' m';
+  $('srv').textContent=Math.round(90+(camX-210)/4)+'° / 90°';
+  $('adv').textContent=dist<1.3?'Reculez un peu':dist>1.7?'Avancez un peu':'Distance OK (≈ 1,5 m)';
+}
+
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(!paused){acc+=dt;while(acc>=.02){step(.02);acc-=.02}}
+  draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+$('bs').onclick=()=>{running=true;paused=false;nok=nko=0;$('nok').textContent=0;$('nko').textContent=0;$('bilan').style.display='none';$('bs').textContent='Séance en cours…';beep()};
+$('bp').onclick=()=>{paused=!paused;$('bp').textContent=paused?'Reprendre':'Pause'};
+$('bb').onclick=()=>{
+  running=false;$('bs').textContent='Démarrer la séance';
+  const q=['Douleur pendant l’exercice ?','Fatigue ?','Moral du jour ?'];
+  $('bilan').style.display='block';
+  $('bilan').innerHTML='<p><b>Bilan :</b> '+nok+' répétitions correctes, '+nko+' à corriger.</p>'+q.map((t,i)=>'<label>'+t+' <b id="v'+i+'">3</b>/5<input type="range" min="1" max="5" value="3" oninput="document.getElementById(\'v'+i+'\').textContent=this.value"></label>').join('')+'<p><button id="env" class="go">Envoyer au kiné</button></p><p id="msg" class="note"></p>';
+  $('env').onclick=()=>{$('msg').textContent='Bilan transmis au kinésithérapeute (analyse sur le PC local, rien dans le cloud).'};
+};
+</script>
+</body>
+</html>
