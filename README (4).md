@@ -6,14 +6,12 @@ Encadrant : M. Bilel Charfi
 ## Objectif
 Donner au patient qui fait sa rééducation à domicile un retour immédiat sur chaque répétition d'élévation latérale du bras, grâce à un modèle int8 embarqué sur Arduino Uno, et fournir au kinésithérapeute un bilan chiffré de chaque séance.
 
-## Équipe
-| Rôle | Membre |
-|---|---|
-| Chef de projet, simulation & tests | Nesrine Ghaddab |
-| Données | Ons Touati |
-| Modèle | Manel Dhaouadi |
-| Embarqué | Molka Makri |
-| MLOps | Hanine Gmati |
+EQUIPE
+HANINE GMATI
+MOLKA MAKRI
+NESRINE GHADDAB
+MANE DHAOUEDI
+ONS TOUATI
 
 ## Comment fonctionne le robot
 Le robot a **deux niveaux d'IA** :
