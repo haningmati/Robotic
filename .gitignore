@@ -1,0 +1,7 @@
+__pycache__/
+seances/
+*.elf
+tests/banc_pc
+tests/banc_pc.exe
+tests/sortie_c.txt
+donnees/*.task

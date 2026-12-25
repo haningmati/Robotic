@@ -1,0 +1,40 @@
+{
+ "B": {
+  "flash_octets": 12788,
+  "ram_statique_octets": 431,
+  "variante": 1,
+  "echantillons": 1500,
+  "fenetres": 28,
+  "fins_de_montee": 4,
+  "pas_moyen_us": 1184,
+  "pas_max_us": 8046,
+  "pas_avec_fin_de_montee_max_us": 8046,
+  "descripteurs_moyen_us": 1214,
+  "descripteurs_max_us": 1228,
+  "reseau_moyen_us": 4287,
+  "reseau_max_us": 4322,
+  "pile_octets": 317,
+  "signature_classes": 46051,
+  "repetitions": 4,
+  "memes_classes_que_python": true
+ },
+ "C": {
+  "flash_octets": 12034,
+  "ram_statique_octets": 431,
+  "variante": 2,
+  "echantillons": 1500,
+  "fenetres": 28,
+  "fins_de_montee": 4,
+  "pas_moyen_us": 1184,
+  "pas_max_us": 8046,
+  "pas_avec_fin_de_montee_max_us": 8046,
+  "descripteurs_moyen_us": 420,
+  "descripteurs_max_us": 429,
+  "reseau_moyen_us": 2555,
+  "reseau_max_us": 2607,
+  "pile_octets": 309,
+  "signature_classes": 52920,
+  "repetitions": 4,
+  "memes_classes_que_python": true
+ }
+}

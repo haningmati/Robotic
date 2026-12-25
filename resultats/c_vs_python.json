@@ -1,0 +1,30 @@
+{
+ "flux": 30,
+ "fenetres": 1937,
+ "accord_A": 1.0,
+ "accord_B": 1.0,
+ "accord_C": 0.9984512132163139,
+ "repetitions_python": 230,
+ "repetitions_c": 230,
+ "repetitions_au_meme_echantillon": 230,
+ "ecart_max_angle_deg": 6.888508206337463e-05,
+ "ecart_max_descripteurs_B": 7.163085939509983e-05,
+ "ecart_max_descripteurs_C": [
+  0.00402,
+  0.02276,
+  0.02065,
+  0.00232,
+  0.0,
+  0.00402,
+  0.00148,
+  8e-05,
+  7e-05,
+  6e-05
+ ],
+ "ecart_max_A_T_r_emj": [
+  0.00398,
+  0.03286,
+  0.02065,
+  0.00232
+ ]
+}

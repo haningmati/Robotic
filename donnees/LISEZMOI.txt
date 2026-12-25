@@ -1,0 +1,10 @@
+rehab24_6_ex1_bras.npz — directions du bras et de l'avant-bras droits pendant 88 répétitions d'abduction du bras
+(exercice 1 de REHAB24-6, 8 personnes, 30 images par seconde), calculées par outils/preparer_rehab.py.
+
+Données d'origine : REHAB24-6, A. Černek, J. Sedmidubský, P. Budíková, « REHAB24-6: Physical Therapy Dataset for
+Analyzing Pose Estimation Methods », SISAP 2024. https://zenodo.org/records/13305826
+Licence CC BY-NC 4.0 : recherche non commerciale uniquement, citer l'article.
+Positions 2D segmentées reprises du dépôt https://github.com/jessicaxtang/ExerciseLLM (dataset/REHAB24-6).
+
+Contenu : avant_bras, bras (vecteurs unitaires : avant, haut, côté) ; personne, correct (1 = geste correct selon les
+consignes du kinésithérapeute), video, repetition, debut, longueur ; fps.

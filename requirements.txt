@@ -1,0 +1,10 @@
+numpy
+scipy
+scikit-learn
+matplotlib
+pygame
+# pour le test réel à la webcam (python 5_simulateur.py --webcam) :
+opencv-python
+mediapipe
+# pour ouvrir le notebook :
+notebook
